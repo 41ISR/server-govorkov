@@ -1,0 +1,57 @@
+version: "2.1"
+services:
+  swag:
+    image: lscr.io/linuxserver/swag
+    container_name: swag
+    cap_add:
+      - NET_ADMIN
+    environment:
+      - PUID=${PUID}
+      - PGID=${PGID}
+      - TZ=${TZ}
+      - URL=ktkv420.kitek-pg.ru
+      - SUBDOMAINS=api2,api1
+      - VALIDATION=http
+      - EMAIL=${EMAIL}
+    volumes:
+      - ./swag:/config
+    ports:
+      - 443:443
+      - 80:80
+    restart: unless-stopped
+    networks:
+      - app1
+      - api1
+
+  feedback-api:
+    build:
+      context: ./feedback-api
+      dockerfile: Dockerfile
+    container_name: feedback-api
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: ${PORT_FEEDBACK_BACKEND}
+      DATA_DIR: /app/data
+      JWT_SECRET: ${JWT_SECRET_FEEDBACK_BACKEND}
+    volumes:
+      - ./feedback-api:/app/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3001) +
+          '/api/stats').then(r => process.exit(r.ok ? 0 : 1)).catch(() =>
+          process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - api1
+
+networks:
+  app1:
+    name: app1
+  api1:
+    name: api1
